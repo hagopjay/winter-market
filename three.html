@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Winter Market · x3d.threejs</title>
+<style>html,body{margin:0;height:100%;background:#0b0e1a;color:#dbe4f3;font:14px system-ui,sans-serif}
+x3d-three{position:fixed;inset:0;width:100%;height:100%}
+#msg{position:fixed;left:12px;top:12px;padding:6px 10px;background:#0009;border-radius:6px;pointer-events:none}
+nav{position:fixed;right:12px;top:12px;display:flex;gap:6px;z-index:5}nav a{color:#fff;background:#0009;padding:5px 10px;border-radius:6px;text-decoration:none}</style></head><body>
+<script src="./audio-unlock.js"></script>
+<x3d-three id="v" src="./scene.x3d" controls shadows tone="aces" keep-running trusted></x3d-three>
+<nav><a href="./">All viewers</a><a href="./babylon.html">Babylon</a><a href="./wgpu.html">WebGPU</a></nav>
+<div id="msg">Loading the market… (about 90 MB of models and music, streamed once)</div>
+<script type="module">
+import './x3d-three.js';
+const v=document.getElementById('v'),m=document.getElementById('msg');
+v.addEventListener('load',()=>{m.textContent='Click the scene to start the music.';setTimeout(()=>m.remove(),8000)});
+v.addEventListener('error',e=>{m.textContent='Error: '+e.detail.message});
+</script></body></html>

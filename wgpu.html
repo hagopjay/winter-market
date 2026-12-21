@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>European village square — x3d.wgpu</title>
+<style>
+  :root { --bg:#0d1117; --fg:#e6edf3; --mut:#8b949e; --card:#161b22; --line:#30363d; --acc:#58a6ff; --bad:#ff7b72; --ok:#3fb950; }
+  @media (prefers-color-scheme: light) { :root { --bg:#fff; --fg:#1f2328; --mut:#59636e; --card:#f6f8fa; --line:#d1d9e0; --acc:#0969da; --bad:#cf222e; --ok:#1a7f37; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:16px; }
+  h1 { font-size:20px; margin:0 0 4px; } p.sub { margin:0 0 12px; color:var(--mut); }
+  #stage { position:relative; background:#000; border:1px solid var(--line); border-radius:8px; overflow:hidden; aspect-ratio:16/9; }
+  canvas { width:100%; height:100%; display:block; touch-action:none; }
+  #hud { position:absolute; left:8px; bottom:8px; right:8px; font:12px ui-monospace, monospace; color:#e6edf3; text-shadow:0 1px 2px #000; pointer-events:none; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin:10px 0; }
+  label { display:inline-flex; gap:6px; align-items:center; color:var(--mut); }
+  select, button { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; font:inherit; }
+  button { cursor:pointer; } button:hover { border-color:var(--acc); }
+  button[aria-pressed="true"] { border-color:var(--acc); color:var(--acc); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:10px 0; }
+  #status { font:12px ui-monospace, monospace; white-space:pre-wrap; }
+  .bad { color:var(--bad); } .ok { color:var(--ok); }
+  table { border-collapse:collapse; width:100%; font-size:12px; } td,th { text-align:left; padding:3px 8px; border-top:1px solid var(--line); } th { color:var(--mut); font-weight:500; }
+  kbd { background:var(--card); border:1px solid var(--line); border-radius:4px; padding:0 4px; font:11px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Winter Market · x3d.wgpu</h1><p><a href="./">All viewers</a> · <a href="./three.html">three.js</a> · <a href="./babylon.html">Babylon</a></p>
+  <p class="sub">An X3D 4.0 scene (CC&nbsp;BY&nbsp;4.0) drawn by the same Rust <code>x3d.wgpu</code> renderer as the desktop viewer, compiled to WebAssembly. The scene's
+  <code>&lt;Inline&gt;</code>d <code>.glb</code> meshes are fetched over HTTP and handed to the parser before the scene loads, so they draw exactly as they do on the desktop.
+  Drag to orbit, right-drag (or <kbd>Shift</kbd>) to pan, wheel to zoom; keys <kbd>1</kbd>–<kbd>8</kbd> jump between the scene's viewpoints.</p>
+
+  <div id="stage"><canvas id="c"></canvas><div id="hud"></div></div>
+
+  <div class="bar" id="views"></div>
+
+  <div class="bar">
+    <label><input type="checkbox" id="shadows" checked> shadows</label>
+    <label>tone map <select id="tone"><option value="0">off</option><option value="1" selected>ACES</option><option value="2">AgX</option></select></label>
+    <label>bloom <input type="range" id="bloom" min="0" max="0.5" step="0.05" value="0.15"></label>
+    <label>backend <select id="backend"><option value="auto">auto (WebGPU, then WebGL2)</option><option value="webgpu">WebGPU only</option><option value="gl">WebGL2 only</option></select></label>
+    <button id="restart">Apply backend</button>
+    <button id="snow" aria-pressed="false">Snow: particles</button>
+    <button id="sound" aria-pressed="false">Sound off</button>
+  </div>
+
+  <div class="card"><div id="status">starting…</div></div>
+
+  <div class="card">
+    <table id="what"><tr><th>What you are looking at</th><th>Source</th></tr></table>
+  </div>
+
+  <p class="sub">Winter Market in x3d.wgpu (WebGPU, WebGL2 fallback). Models are drawn with their vertex colours; textures are not carried over. Click anywhere to turn the music on (the Sound button toggles it). <!-- 
+  <code>.x3d</code> at <code>scenes/village.x3d</code> and its <code>.glb</code>/<code>.mp3</code> files under <code>scenes/assets/</code> (same relative paths the scene names —
+  -->
+</main>
+<script type="module">
+import init, { Viewer } from "./pkg/x3d_web.js";
+import { X3DSound } from "./sound.mjs";
+
+const $ = (id) => document.getElementById(id);
+const SCENE_URL = "./scene-wgpu.x3d";
+
+let viewer = null, canvas = null, t0 = performance.now(), frames = 0, fpsT = performance.now(), fps = 0, sceneLine = "", err = "";
+let viewpoints = [], snowAlt = false;
+const status = (html) => { $("status").innerHTML = html; };
+
+function freshCanvas() {
+  const old = $("c"); const c = document.createElement("canvas"); c.id = "c";
+  old.replaceWith(c); canvas = c; sizeCanvas(); attachInput(c); return c;
+}
+function sizeCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const r = canvas.getBoundingClientRect();
+  canvas.width = Math.max(1, Math.round(r.width * dpr)); canvas.height = Math.max(1, Math.round(r.height * dpr));
+}
+
+async function start(mode) {
+  viewer = null; err = "";
+  const order = mode === "auto" ? ["webgpu", "gl"] : [mode];
+  const notes = [];
+  for (const be of order) {
+    freshCanvas();
+    try { viewer = await Viewer.create(canvas, be); break; }
+    catch (e) { notes.push(`${be}: ${e}`); }
+  }
+  if (!viewer) { status(`<span class="bad">No usable graphics API.</span>\n${notes.join("\n")}`); return; }
+  for (const [k, id] of [["shadows", "shadows"], ["tone_map", "tone"], ["bloom", "bloom"]]) apply(k, id);
+  await loadVillage();
+  report(notes);
+}
+
+function apply(key, id) {
+  if (!viewer) return;
+  const el = $(id); const v = el.type === "checkbox" ? (el.checked ? 1 : 0) : Number(el.value);
+  try { viewer.set_option(key, v); } catch (e) { err = String(e); }
+}
+
+// The scene <Inline>s its meshes by relative url (./assets/*.glb), as it does on disk.
+// A browser parse has no folder, so fetch each mesh the XML names and hand it over by
+// that exact name before parsing; missing files are reported, not fatal.
+async function loadVillage() {
+  const xml = await (await fetch(SCENE_URL)).text();
+  const base = new URL("./", location.href);
+  const urls = [...new Set([...xml.matchAll(/"([^"]+\.glb)"/gi)].map((m) => m[1]))];
+  const missing = [];
+  for (const u of urls) {
+    try {
+      const r = await fetch(new URL(u, base));
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      viewer.provide_file(u, new Uint8Array(await r.arrayBuffer()));
+    } catch (e) { missing.push(`${u} (${e.message || e})`); }
+  }
+  try {
+    sceneLine = viewer.load_scene(xml);
+    err = "";
+  } catch (e) {
+    status(`<span class="bad">Scene failed to load:</span> ${e}`);
+    return;
+  }
+  // Snow switch back to the particles the scene starts with.
+  snowAlt = false; $("snow").textContent = "Snow: particles"; $("snow").setAttribute("aria-pressed", "false");
+  // Viewpoint buttons (and keys 1-8) from the scene's own Viewpoint DEFs.
+  viewpoints = [...xml.matchAll(/<Viewpoint[^>]*DEF=["']([^"']+)["']/g)].map((m) => m[1]);
+  const bar = $("views"); bar.textContent = "";
+  viewpoints.forEach((name, i) => {
+    const b = document.createElement("button");
+    b.textContent = `${i + 1}. ${name}`;
+    b.onclick = () => viewer?.goto_viewpoint(name);
+    bar.appendChild(b);
+  });
+  await reloadSound();
+  const losses = viewer.losses();
+  const assetNote = `${urls.length - missing.length}/${urls.length} mesh files handed over` +
+    (missing.length ? `\nmissing: ${missing.join(", ")}` : "");
+  status(`<span class="ok">Loaded.</span>\n${assetNote}${losses ? `\nnot drawn:\n${losses}` : ""}`);
+}
+
+let sound = null;
+async function reloadSound() {
+  if (!sound || !viewer) return;
+  const json = viewer.sound_graph();
+  const notes = await sound.load(json, new URL("./", location.href).href);
+  sound.setRoom(viewer.sound_room());
+  const n = JSON.parse(json).length;
+  $("sound").title = `${n} sound graph${n === 1 ? "" : "s"}${notes.length ? "; " + notes.join("; ") : ""}`;
+}
+// Browsers allow sound only after a click: turn it on at the first click, tap or key press anywhere.
+const autoSound = () => { ["pointerdown", "keydown", "touchend"].forEach((k) => document.removeEventListener(k, autoSound, true)); if (!sound) $("sound").click(); };
+["pointerdown", "keydown", "touchend"].forEach((k) => document.addEventListener(k, autoSound, true));
+$("sound").onclick = async () => {
+  if (sound) { sound.stop(); await sound.ctx.close(); sound = null; $("sound").textContent = "Sound off"; $("sound").setAttribute("aria-pressed", "false"); return; }
+  sound = new X3DSound(); await sound.ctx.resume();
+  $("sound").textContent = "Sound on"; $("sound").setAttribute("aria-pressed", "true");
+  await reloadSound();
+};
+
+$("snow").onclick = () => {
+  if (!viewer) return;
+  const h = viewer.handle("FallingSnow");
+  if (h < 0) { err = "the FallingSnow switch has no event handle to set"; return; }
+  snowAlt = !snowAlt;
+  const reached = viewer.set_field([h], "whichChoice", 1, [snowAlt ? 1 : 0]);
+  if (reached > 0) {
+    $("snow").textContent = snowAlt ? "Snow: mesh layers" : "Snow: particles";
+    $("snow").setAttribute("aria-pressed", String(snowAlt));
+  } else err = "whichChoice was not accepted";
+};
+
+function report(notes) {
+  const a = viewer.adapter();
+  const rows = [
+    ["API and adapter", `${a}`, "wgpu adapter.get_info() in this browser"],
+    ["Scene", sceneLine || "(none)", "x3d-scene parser, loss report stats"],
+    ["Frame rate", "see the overlay (bottom of the canvas)", `performance.now() over 0.5 s windows, ${navigator.userAgent.match(/(Chrome|Firefox|Safari)\/[\d.]+/)?.[0] ?? "this browser"}`],
+  ];
+  const t = $("what"); [...t.querySelectorAll("tr")].slice(1).forEach((r) => r.remove());
+  for (const r of rows) { const tr = t.insertRow(); r.forEach((x) => { tr.insertCell().textContent = x; }); }
+  if (notes.length) status($("status").innerHTML + `\nfallback notes: ${notes.join(" | ")}`);
+}
+
+let restarts = [];
+function loop(now) {
+  if (viewer && viewer.device_lost()) {
+    viewer = null;
+    restarts = restarts.filter((t) => now - t < 60000);
+    if (restarts.length < 2) {
+      restarts.push(now);
+      status(`<span class="bad">The GPU device was lost; starting again.</span>`);
+      start($("backend").value);
+    } else {
+      status(`<span class="bad">The GPU device was lost again. Pick another backend and press Apply backend.</span>`);
+    }
+  }
+  if (viewer) {
+    try { viewer.frame((now - t0) / 1000); if (sound) sound.update(viewer.sound_poses(), viewer.sound_paths(), viewer.sound_events()); } catch (e) { err = String(e); }
+    frames++;
+    if (now - fpsT > 500) { fps = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; }
+    $("hud").textContent = `${fps.toFixed(0)} fps · ${canvas.width}×${canvas.height} · ${sceneLine}${err ? " · " + err : ""}`;
+  }
+  requestAnimationFrame(loop);
+}
+
+function attachInput(c) {
+  let drag = null;
+  const px = (e) => [e.offsetX * c.width / c.clientWidth, e.offsetY * c.height / c.clientHeight];
+  const sense = (e, kind) => viewer ? viewer.pointer(...px(e), kind) : false;
+  c.addEventListener("pointerdown", (e) => {
+    c.setPointerCapture(e.pointerId);
+    const sensed = e.button === 0 && !e.shiftKey && sense(e, 0);
+    drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey, sensed };
+  });
+  c.addEventListener("pointerup", (e) => { if (drag?.sensed || !drag) sense(e, 2); drag = null; });
+  c.addEventListener("pointermove", (e) => {
+    if (!drag || drag.sensed) { sense(e, 1); return; }
+    if (!viewer) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.pan) viewer.pan(dx, dy); else viewer.orbit(dx, dy);
+  });
+  c.addEventListener("wheel", (e) => { e.preventDefault(); viewer?.zoom(-Math.sign(e.deltaY)); }, { passive: false });
+  c.addEventListener("contextmenu", (e) => e.preventDefault());
+  const typing = (e) => e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
+  for (const [type, down] of [["keydown", true], ["keyup", false]]) {
+    window.addEventListener(type, (e) => {
+      if (typing(e) || e.repeat || !viewer) return;
+      if (viewer.key(e.key, down)) e.preventDefault();
+    });
+  }
+  // Keys 1-8: the scene's viewpoints, in document order.
+  window.addEventListener("keydown", (e) => {
+    if (typing(e) || !viewer) return;
+    const i = Number(e.key) - 1;
+    if (i >= 0 && i < viewpoints.length) viewer.goto_viewpoint(viewpoints[i]);
+  });
+}
+
+$("shadows").onchange = () => apply("shadows", "shadows");
+$("tone").onchange = () => apply("tone_map", "tone");
+$("bloom").oninput = () => apply("bloom", "bloom");
+$("restart").onclick = () => start($("backend").value);
+window.addEventListener("resize", () => { sizeCanvas(); viewer?.resize(canvas.width, canvas.height); });
+
+await init();
+canvas = $("c"); sizeCanvas(); attachInput(canvas);
+const q = new URLSearchParams(location.search).get("backend");
+if (q) $("backend").value = q;
+requestAnimationFrame(loop);
+await start($("backend").value);
+</script>
+</body>
+</html>
