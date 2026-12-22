@@ -5,49 +5,12 @@
 x3d-babylon{position:fixed;inset:0;width:100%;height:100%}
 #msg{position:fixed;left:12px;top:12px;padding:6px 10px;background:#0009;border-radius:6px;pointer-events:none}
 nav{position:fixed;right:12px;top:12px;display:flex;gap:6px;z-index:5}nav a{color:#fff;background:#0009;padding:5px 10px;border-radius:6px;text-decoration:none}</style></head><body>
-<script src="./audio-unlock.js"></script>
 <x3d-babylon id="v" src="./scene.x3d" controls shadows tone="aces" exposure="1.35" keep-running trusted></x3d-babylon>
 <nav><a href="./">All viewers</a><a href="./three.html">three.js</a><a href="./wgpu.html">WebGPU</a></nav>
 <div id="msg">Loading the market… (about 90 MB of models and music, streamed once)</div>
 <script type="module">
 import './x3d-babylon.js';
-await new Promise((ok,no)=>{const t=document.createElement('script');t.src='./babylonjs.loaders.min.js';t.onload=ok;t.onerror=no;document.head.append(t)});
 const v=document.getElementById('v'),m=document.getElementById('msg');
-// x3d.babylonjs skips <Inline>; this page loads each GLB itself and hangs it under the Transform that holds the Inline.
-v.addEventListener('load',async()=>{
-  const rt=v.runtime,bd=rt.body,sc=bd.scene,B=window.BABYLON,jobs=[],cache=new Map();
-  const addJobs=(c,parents)=>{const url=new URL(c.f.url[0],location.href).href;for(const parent of parents)jobs.push({parent,url});};
-  // Every instance of a Group/Transform that was USEd holds its own copy of the model (bd.recs lists them all).
-  for(const n of rt.world.nodes){const kids=n.f&&n.f.children;if(!Array.isArray(kids))continue;
-    const recs=bd.recs&&bd.recs.get(n.id),parents=(Array.isArray(recs)?recs:[bd.rec.get(n.id)]).filter(Boolean).map(r=>r.tn);
-    for(const c of kids)if(c&&c.type==='Inline'&&c.f.url&&c.f.url[0]&&parents.length)addJobs(c,parents);}
-  for(const c of rt.world.children)if(c.type==='Inline'&&c.f.url&&c.f.url[0])addJobs(c,[null]);
-  startAudio(rt,sc);
-  const total=jobs.length;let done=0;m.textContent='Loading models 0/'+total+'…';
-  const getC=(u)=>{if(!cache.has(u)){const i=u.lastIndexOf('/');cache.set(u,B.SceneLoader.LoadAssetContainerAsync(u.slice(0,i+1),u.slice(i+1),sc));}return cache.get(u);};
-  const worker=async()=>{for(let j;(j=jobs.shift());){try{const c=await getC(j.url);const inst=c.instantiateModelsToScene(n=>n,false);
-      for(const r of inst.rootNodes){r.parent=j.parent;r.getChildMeshes().forEach(x=>{x.receiveShadows=true});}}catch(e){console.warn('GLB failed',j.url,e)}
-    m.textContent='Loading models '+(++done)+'/'+total+'…';}};
-  await Promise.all([worker(),worker(),worker(),worker()]);
-  m.textContent='Click anywhere to turn the music on.';setTimeout(()=>m.remove(),8000);
-});
-// x3d.babylonjs does not play <Sound>; this plays each Sound/AudioClip on a Web Audio panner placed at the node's location.
-async function startAudio(rt,sc){
-  const Ctx=window.AudioContext;if(!Ctx)return;const ctx=new Ctx(),L=ctx.listener,cache=new Map(),panners=[];
-  for(const n of rt.world.nodes){if(n.type!=='Sound'||!n.f.source||!n.f.source.f.url||!n.f.source.f.url[0])continue;
-    const f=n.f,url=new URL(n.f.source.f.url[0],location.href).href;
-    try{if(!cache.has(url))cache.set(url,fetch(url).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)));
-      const buf=await cache.get(url),src=ctx.createBufferSource();src.buffer=buf;src.loop=f.source.f.loop!==false;
-      const g=ctx.createGain();g.gain.value=f.intensity??1;
-      const p=ctx.createPanner();p.panningModel='HRTF';p.distanceModel='linear';p.refDistance=f.minFront||1;p.maxDistance=Math.max(f.maxFront||10,(f.refDistance||1)+1);p.rolloffFactor=1;
-      const[l0,l1,l2]=f.location||[0,0,0],[d0,d1,d2]=f.direction||[0,0,1];
-      p.positionX.value=l0;p.positionY.value=l1;p.positionZ.value=l2;p.orientationX.value=d0;p.orientationY.value=d1;p.orientationZ.value=d2;
-      src.connect(g).connect(p).connect(ctx.destination);src.start();panners.push(p);
-    }catch(e){console.warn('Sound failed',url,e)}}
-  const resume=()=>{if(ctx.state!=='running')ctx.resume()};['pointerdown','keydown','touchend'].forEach(k=>document.addEventListener(k,resume,true));setInterval(resume,1000);
-  sc.onBeforeRenderObservable.add(()=>{const c=sc.activeCamera;if(!c)return;const pos=c.globalPosition||c.position,fw=c.getForwardRay(1).direction;
-    L.positionX.value=pos.x;L.positionY.value=pos.y;L.positionZ.value=pos.z;L.forwardX.value=fw.x;L.forwardY.value=fw.y;L.forwardZ.value=fw.z;L.upX.value=0;L.upY.value=1;L.upZ.value=0;});
-  window.__audioCtxs=(window.__audioCtxs||[]);window.__audioCtxs.push(ctx);
-}
+v.addEventListener('load',()=>{m.textContent='Click the scene to start the music.';setTimeout(()=>m.remove(),8000)});
 v.addEventListener('error',e=>{m.textContent='Error: '+e.detail.message});
 </script></body></html>
