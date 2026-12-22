@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Winter Benchmarket · six renderers, one market</title>
+<meta name="description" content="One X3D village drawn live by six different renderers. Watch one, or race two side by side.">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"></head><body class="stage">
+<main id="lanes" aria-label="Live renderers"></main>
+<header><a class="brand" href="./"><b>Winter Benchmarket</b><span>six renderers, one market</span></a>
+<nav><div class="seg" role="group" aria-label="How many renderers"><button id="solo" aria-pressed="true">Solo</button><button id="duel" aria-pressed="false">Duel</button></div>
+<button id="music" aria-pressed="false">Music</button><a class="btn" href="scoreboard.html">Scoreboard</a></nav></header>
+<footer>
+  <div id="picks" role="group" aria-label="Choose a renderer"></div>
+  <div class="tour"><button id="play" aria-label="Pause the tour">❚❚</button><div id="track"><input id="time" type="range" min="0" step="0.05" value="0" aria-label="Tour position"><div id="stops"></div></div><button id="race">Run the benchmark</button></div>
+</footer>
+<script type="module" src="stage.js"></script></body></html>

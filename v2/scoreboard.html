@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scoreboard · Winter Benchmarket</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="board.css"></head><body class="board">
+<div class="top"><a class="brand" href="./"><b>Winter Benchmarket</b><span>six renderers, one market</span></a><a class="btn" href="./">Back to the live stage</a></div>
+<main>
+<section id="intro"><h1>What six renderers made of one village</h1>
+<p>Every renderer was handed the same X3D file and the same moving camera. These are different engines with different aims, so read this as six portraits and a set of measurements, and only then as a race.</p>
+<div class="seg" role="group" aria-label="Whose numbers"><button id="ref" aria-pressed="true">Reference run</button><button id="mine" aria-pressed="false">Your machine</button></div><p id="whose"></p></section>
+<section id="look"><h2>Same spot, two pictures</h2><p>Drag the line. Pick a place, then any two renderers.</p>
+<div id="places" class="chips"></div>
+<div id="wipe"><img id="right" alt=""><img id="left" alt=""><i></i><span class="tag l"></span><span class="tag r"></span><input type="range" min="0" max="100" value="50" aria-label="Move the dividing line"></div>
+<div class="two"><div id="pickL" class="chips" role="group" aria-label="Left picture"></div><div id="pickR" class="chips" role="group" aria-label="Right picture"></div></div>
+<p class="note"><span id="agree"></span> <a id="golive" href="./">Watch these two live</a></p></section>
+<section id="numbers"><h2>The measurements</h2><div id="tabs" class="chips"></div>
+<h3 id="mname"></h3><p id="mhelp"></p><div id="bars"></div><p id="means" class="means"></p></section>
+<section id="drew"><h2>What each one drew</h2><p>Checked by eye at all eight stops in the reference pictures.</p><div class="scroll"><table id="feat"></table></div><ul id="notes"></ul></section>
+<section id="scores"><h2>The scoreboard</h2><p>Six categories, each scored out of 10. Move a slider if you care about something more, and the order follows.</p>
+<ol id="rank"></ol><div id="weights"></div><p id="how" class="note"></p><button id="save" hidden>Download my results</button></section>
+<section id="fine"><details><summary>Every number</summary><div class="scroll"><table id="all"></table></div></details>
+<details><summary>How it was measured, and what it can't tell you</summary><div id="method"></div></details>
+<p class="note">Scene and models: CC BY 4.0, SpatialReasoning_TestHarness. Music: Sonican (Pixabay Content License). X_ITE and x3d-cpp are MIT licensed; X3DOM is MIT or GPL 3. <a href="../">Winter Market v1</a></p></section>
+</main><div id="tip" role="status"></div><script type="module" src="board.js"></script></body></html>

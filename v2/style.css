@@ -1,0 +1,25 @@
+:root{--ink:#eef1fb;--dim:#a9b2cf;--night:#0a0d18;--glass:rgba(12,15,30,.72);--line:rgba(210,220,255,.16);--fire:#ffb45c;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--night);color-scheme:dark}
+*{box-sizing:border-box}body{margin:0}button,.btn{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 12px;min-height:36px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button:hover,.btn:hover{border-color:rgba(255,255,255,.5)}button[aria-pressed=true]{background:rgba(255,255,255,.14)}:focus-visible{outline:2px solid var(--fire);outline-offset:2px}button:disabled{opacity:.5;cursor:default}
+/* stage */
+.stage{height:100dvh;overflow:hidden}
+#lanes{position:fixed;inset:0;display:flex;background:var(--night)}
+.lane{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden}.lane+.lane{border-left:2px solid #fff3}
+.lane iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .8s}.lane.live iframe{opacity:1}
+.plate{position:absolute;left:16px;top:76px;display:flex;gap:12px;align-items:center;padding:8px 14px 8px 8px;background:var(--glass);border-radius:12px;pointer-events:none;max-width:calc(100% - 32px)}
+.letter{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:20px;color:#0a0d18;background:var(--c);flex:none}
+.plate b{display:block;font-size:17px;line-height:1.2}.plate small{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+.wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:10px;padding:24px;transition:opacity .6s;background:radial-gradient(circle at 50% 70%,#1b2140,var(--night) 70%);pointer-events:none}.lane.live .wait{opacity:0}
+.wait .big{font-size:min(30vw,190px);font-weight:900;line-height:.9;color:var(--c);opacity:.9}.wait p{margin:0;color:var(--dim)}.bar{width:min(260px,60vw);height:4px;border-radius:2px;background:#ffffff1f;margin:6px auto;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--c);transition:width .4s}
+header{position:fixed;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;background:linear-gradient(#070a16cc,transparent);pointer-events:none}header>*{pointer-events:auto}
+.brand{color:var(--ink);text-decoration:none;line-height:1.2}.brand b{font-size:19px;letter-spacing:-.01em}.brand span{display:block;color:var(--dim);font-size:13px}
+nav{display:flex;gap:8px;align-items:center}nav button,nav .btn{background:var(--glass)}.seg{display:flex;background:var(--glass);border-radius:8px}.seg button{border-radius:0;background:none}.seg button:first-child{border-radius:8px 0 0 8px;border-right:0}.seg button:last-child{border-radius:0 8px 8px 0}.seg button[aria-pressed=true]{background:var(--ink);color:var(--night)}
+footer{position:fixed;inset:auto 0 0;padding:36px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#070a16e6);display:grid;gap:12px}
+#picks{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}#picks button{gap:8px;padding:4px 14px 4px 5px;background:var(--glass)}#picks i{font-style:normal;font-weight:800;width:26px;height:26px;border-radius:6px;display:grid;place-items:center;background:var(--c);color:var(--night)}#picks button[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 26%,#0c0f1e)}
+.tour{display:flex;gap:14px;align-items:center;max-width:1100px;width:100%;margin:auto}#play{width:44px;height:44px;border-radius:50%;padding:0;justify-content:center;background:var(--glass);flex:none}
+#track{flex:1;position:relative;padding-bottom:20px}#time{width:100%;margin:0;accent-color:var(--fire);display:block;height:24px}#stops{position:absolute;inset:22px 8px 0;height:20px}#stops button{position:absolute;transform:translateX(-50%);border:0;padding:0 4px;min-height:20px;font-size:12px;color:var(--dim);white-space:nowrap}#stops button.on{color:var(--fire)}#stops button:first-child{transform:none;margin-left:-8px}
+#race{background:var(--fire);color:#2a1500;border:0;font-weight:650;white-space:nowrap}
+.racing #picks,.racing nav{visibility:hidden}
+@media(max-width:820px){.lane+.lane{border-left:0;border-top:2px solid #fff3}#lanes{flex-direction:column}#picks button{padding:4px;font-size:0;gap:0}#picks i{font-size:15px;width:34px;height:34px}#stops{display:none}#track{padding:0}.brand span,#music{display:none}.plate{top:66px}.lane+.lane .plate{top:10px}#race{padding:6px 10px}.brand b{font-size:15px}nav{gap:5px}nav button,nav .btn{padding:5px 8px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+[hidden]{display:none!important}
