@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Winter Benchmarket lane</title>
+<style>html,body{margin:0;height:100%;background:#0a0d18;overflow:hidden}#host{position:fixed;inset:0}.x3dom-progress{display:none!important}</style>
+<link rel="icon" href="data:,"><script src="probe.js"></script></head><body><div id="host"></div>
+<script type="module">
+import { LANES, ADAPTERS, sceneText } from './lanes.js';
+import { pose } from './tour.js';
+import * as bench from './bench.js';
+const query = new URLSearchParams(location.search), id = (query.get('r') || 'A').toUpperCase();
+const lane = window.lane = { id, info: LANES[id], state: 'loading', message: '', t: 0, marks: {}, bench, seek(t) { lane.t = t; if (engine) { const c = pose(t); engine.pose(c.p, c.q); } }, release() { engine?.release?.(); } };
+let engine = null;
+document.title = `${LANES[id].name} · Winter Benchmarket`;
+try {
+  const scene = await sceneText(); lane.marks.start = performance.now();
+  engine = lane.engine = await ADAPTERS[id](document.getElementById('host'), scene, query.get('api'));
+  lane.marks.engine = performance.now();
+  lane.seek(lane.t);
+  // Full scene: the triangle count has stopped growing and the network has been quiet for a while.
+  await new Promise(ok => { const i = setInterval(() => {
+    const n = performance.now(), quiet = Math.max(probe.plateau || n, probe.net().end);
+    if (probe.plateau && n - quiet > 4000 && probe.drawn > 5) { clearInterval(i); ok(); }
+  }, 250); });
+  lane.marks.first = probe.first; lane.marks.full = Math.max(probe.plateau, lane.marks.engine);
+  lane.state = 'ready';
+} catch (e) { lane.state = 'failed'; lane.message = String(e.message || e); }
+// Opened by itself, a lane plays the tour on a loop.
+if (window === parent) { const { LENGTH } = await import('./tour.js'); const t0 = performance.now(); const go = () => { lane.seek((performance.now() - t0) / 1000 % (LENGTH + 3)); requestAnimationFrame(go); }; go(); }
+</script></body></html>

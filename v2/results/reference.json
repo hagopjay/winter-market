@@ -1,0 +1,781 @@
+{
+ "lanes": {
+  "A": {
+   "id": "A",
+   "api": "WebGL 2",
+   "adapter": "ANGLE (Mesa, Vulkan 1.4.318 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+   "size": [
+    640,
+    360
+   ],
+   "load": {
+    "engine": 16995,
+    "first": 448,
+    "full": 16997
+   },
+   "mb": 92.8,
+   "files": 99,
+   "programs": 15,
+   "textures": 289,
+   "bufferMB": 204.9,
+   "heapMB": 929,
+   "errors": [],
+   "mode": "stills",
+   "all": {
+    "frames": 32,
+    "ms": 2283.2,
+    "p95": 3283.2,
+    "cpu": 9.1,
+    "draws": 299,
+    "tris": 4133707
+   },
+   "stops": [
+    {
+     "frames": 4,
+     "ms": 2966.6,
+     "p95": 3249.8,
+     "cpu": 13.7,
+     "draws": 416,
+     "tris": 4730317
+    },
+    {
+     "frames": 4,
+     "ms": 3083.2,
+     "p95": 3283.2,
+     "cpu": 15.4,
+     "draws": 408,
+     "tris": 4702016
+    },
+    {
+     "frames": 4,
+     "ms": 2483.2,
+     "p95": 3266.5,
+     "cpu": 11.9,
+     "draws": 301,
+     "tris": 3663137
+    },
+    {
+     "frames": 4,
+     "ms": 2133.3,
+     "p95": 2266.5,
+     "cpu": 9.1,
+     "draws": 294,
+     "tris": 3676768
+    },
+    {
+     "frames": 4,
+     "ms": 2283.2,
+     "p95": 2383.2,
+     "cpu": 8.2,
+     "draws": 299,
+     "tris": 4248219
+    },
+    {
+     "frames": 4,
+     "ms": 2399.9,
+     "p95": 2699.9,
+     "cpu": 9.1,
+     "draws": 266,
+     "tris": 3644710
+    },
+    {
+     "frames": 4,
+     "ms": 1933.2,
+     "p95": 4366.6,
+     "cpu": 7.7,
+     "draws": 306,
+     "tris": 4164119
+    },
+    {
+     "frames": 4,
+     "ms": 2049.9,
+     "p95": 2083.3,
+     "cpu": 7.5,
+     "draws": 268,
+     "tris": 3766849
+    }
+   ]
+  },
+  "B": {
+   "id": "B",
+   "api": "WebGL 2",
+   "adapter": "ANGLE (Mesa, Vulkan 1.4.318 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+   "size": [
+    640,
+    360
+   ],
+   "load": {
+    "engine": 2273,
+    "first": 611,
+    "full": 15436
+   },
+   "mb": 88.2,
+   "files": 77,
+   "programs": 22,
+   "textures": 209,
+   "bufferMB": 47.6,
+   "heapMB": 127,
+   "errors": [],
+   "mode": "stills",
+   "all": {
+    "frames": 33,
+    "ms": 283.3,
+    "p95": 683.3,
+    "cpu": 4.3,
+    "draws": 382,
+    "tris": 536095
+   },
+   "stops": [
+    {
+     "frames": 4,
+     "ms": 633.4,
+     "p95": 650,
+     "cpu": 12.1,
+     "draws": 1459,
+     "tris": 1356985
+    },
+    {
+     "frames": 5,
+     "ms": 600,
+     "p95": 1200,
+     "cpu": 11.9,
+     "draws": 1379,
+     "tris": 1191262
+    },
+    {
+     "frames": 4,
+     "ms": 166.7,
+     "p95": 566.7,
+     "cpu": 3.8,
+     "draws": 309,
+     "tris": 249095
+    },
+    {
+     "frames": 4,
+     "ms": 166.6,
+     "p95": 166.7,
+     "cpu": 3.9,
+     "draws": 382,
+     "tris": 269673
+    },
+    {
+     "frames": 4,
+     "ms": 283.3,
+     "p95": 300,
+     "cpu": 4.3,
+     "draws": 382,
+     "tris": 536095
+    },
+    {
+     "frames": 4,
+     "ms": 200.1,
+     "p95": 233.4,
+     "cpu": 2.9,
+     "draws": 132,
+     "tris": 253314
+    },
+    {
+     "frames": 4,
+     "ms": 333.3,
+     "p95": 350,
+     "cpu": 4.7,
+     "draws": 512,
+     "tris": 634941
+    },
+    {
+     "frames": 4,
+     "ms": 350,
+     "p95": 383.3,
+     "cpu": 2.9,
+     "draws": 122,
+     "tris": 331653
+    }
+   ]
+  },
+  "C": {
+   "id": "C",
+   "api": "WebGL 2",
+   "adapter": "ANGLE (Mesa, Vulkan 1.4.318 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+   "size": [
+    640,
+    360
+   ],
+   "load": {
+    "engine": 444,
+    "first": 781,
+    "full": 11993
+   },
+   "mb": 121.3,
+   "files": 102,
+   "programs": 21,
+   "textures": 281,
+   "bufferMB": 65.4,
+   "heapMB": 208,
+   "errors": [],
+   "mode": "stills",
+   "all": {
+    "frames": 32,
+    "ms": 499.9,
+    "p95": 1099.9,
+    "cpu": 105.1,
+    "draws": 136,
+    "tris": 1637843
+   },
+   "stops": [
+    {
+     "frames": 4,
+     "ms": 1099.9,
+     "p95": 1100.1,
+     "cpu": 117.9,
+     "draws": 243,
+     "tris": 2332820
+    },
+    {
+     "frames": 4,
+     "ms": 900,
+     "p95": 900,
+     "cpu": 104.2,
+     "draws": 237,
+     "tris": 2190012
+    },
+    {
+     "frames": 4,
+     "ms": 316.7,
+     "p95": 333.3,
+     "cpu": 106.1,
+     "draws": 129,
+     "tris": 1408427
+    },
+    {
+     "frames": 4,
+     "ms": 350,
+     "p95": 383.3,
+     "cpu": 107.3,
+     "draws": 132,
+     "tris": 1434237
+    },
+    {
+     "frames": 4,
+     "ms": 550,
+     "p95": 550,
+     "cpu": 122.7,
+     "draws": 136,
+     "tris": 1741597
+    },
+    {
+     "frames": 4,
+     "ms": 316.7,
+     "p95": 316.7,
+     "cpu": 108.5,
+     "draws": 104,
+     "tris": 1264064
+    },
+    {
+     "frames": 4,
+     "ms": 549.9,
+     "p95": 566.7,
+     "cpu": 107.3,
+     "draws": 144,
+     "tris": 1649296
+    },
+    {
+     "frames": 4,
+     "ms": 333.4,
+     "p95": 350,
+     "cpu": 97.3,
+     "draws": 105,
+     "tris": 1372379
+    }
+   ]
+  },
+  "D": {
+   "id": "D",
+   "api": "WebGL 2",
+   "adapter": "ANGLE (Mesa, Vulkan 1.4.318 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+   "size": [
+    640,
+    360
+   ],
+   "load": {
+    "engine": 768,
+    "first": 1249,
+    "full": 47937
+   },
+   "mb": 100.6,
+   "files": 77,
+   "programs": 27,
+   "textures": 213,
+   "bufferMB": 50.7,
+   "heapMB": 283,
+   "errors": [],
+   "mode": "stills",
+   "all": {
+    "frames": 33,
+    "ms": 433.3,
+    "p95": 766.7,
+    "cpu": 394.5,
+    "draws": 70,
+    "tris": 396529
+   },
+   "stops": [
+    {
+     "frames": 4,
+     "ms": 766.7,
+     "p95": 766.7,
+     "cpu": 673,
+     "draws": 175,
+     "tris": 1360301
+    },
+    {
+     "frames": 4,
+     "ms": 666.6,
+     "p95": 683.4,
+     "cpu": 622.1,
+     "draws": 169,
+     "tris": 1217491
+    },
+    {
+     "frames": 4,
+     "ms": 600,
+     "p95": 733.3,
+     "cpu": 502.4,
+     "draws": 60,
+     "tris": 283691
+    },
+    {
+     "frames": 4,
+     "ms": 283.3,
+     "p95": 299.9,
+     "cpu": 270.4,
+     "draws": 70,
+     "tris": 309451
+    },
+    {
+     "frames": 4,
+     "ms": 383.3,
+     "p95": 416.7,
+     "cpu": 366.3,
+     "draws": 73,
+     "tris": 742814
+    },
+    {
+     "frames": 4,
+     "ms": 450,
+     "p95": 450,
+     "cpu": 438.2,
+     "draws": 43,
+     "tris": 288210
+    },
+    {
+     "frames": 4,
+     "ms": 400,
+     "p95": 416.7,
+     "cpu": 346.9,
+     "draws": 83,
+     "tris": 812554
+    },
+    {
+     "frames": 5,
+     "ms": 450,
+     "p95": 516.6,
+     "cpu": 388.9,
+     "draws": 44,
+     "tris": 396523
+    }
+   ]
+  },
+  "E": {
+   "id": "E",
+   "api": "WebGL 2",
+   "adapter": "ANGLE (Mesa, Vulkan 1.4.318 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+   "size": [
+    640,
+    360
+   ],
+   "load": {
+    "engine": 12705,
+    "first": 15334,
+    "full": 15334
+   },
+   "mb": 103.8,
+   "files": 77,
+   "programs": 2,
+   "textures": 210,
+   "bufferMB": 61.8,
+   "heapMB": 7,
+   "errors": [],
+   "mode": "stills",
+   "all": {
+    "frames": 33,
+    "ms": 683.3,
+    "p95": 1650,
+    "cpu": 2,
+    "draws": 44,
+    "tris": 636517
+   },
+   "stops": [
+    {
+     "frames": 4,
+     "ms": 1449.9,
+     "p95": 2583.2,
+     "cpu": 4.7,
+     "draws": 133,
+     "tris": 1319262
+    },
+    {
+     "frames": 4,
+     "ms": 1216.6,
+     "p95": 1216.7,
+     "cpu": 4.9,
+     "draws": 128,
+     "tris": 1176452
+    },
+    {
+     "frames": 4,
+     "ms": 316.6,
+     "p95": 1633.3,
+     "cpu": 2.9,
+     "draws": 30,
+     "tris": 247532
+    },
+    {
+     "frames": 4,
+     "ms": 316.6,
+     "p95": 350.1,
+     "cpu": 1.8,
+     "draws": 42,
+     "tris": 284811
+    },
+    {
+     "frames": 5,
+     "ms": 383.4,
+     "p95": 1383.2,
+     "cpu": 1.7,
+     "draws": 44,
+     "tris": 706678
+    },
+    {
+     "frames": 4,
+     "ms": 499.9,
+     "p95": 600,
+     "cpu": 1.6,
+     "draws": 14,
+     "tris": 252053
+    },
+    {
+     "frames": 4,
+     "ms": 733.4,
+     "p95": 949.9,
+     "cpu": 2.3,
+     "draws": 54,
+     "tris": 636517
+    },
+    {
+     "frames": 4,
+     "ms": 1466.5,
+     "p95": 1650,
+     "cpu": 1.5,
+     "draws": 14,
+     "tris": 351276
+    }
+   ]
+  },
+  "F": {
+   "id": "F",
+   "api": "Own CPU renderer",
+   "adapter": "x3d-cpp CPU rasterizer, 4 threads, 4 samples",
+   "size": [
+    640,
+    360
+   ],
+   "load": {
+    "engine": null,
+    "first": null,
+    "full": null
+   },
+   "mb": 94.8,
+   "files": 99,
+   "programs": 6,
+   "textures": 159,
+   "bufferMB": null,
+   "heapMB": 113,
+   "errors": [],
+   "mode": "stills",
+   "note": "frame times from its native CPU renderer; draw calls and triangles from its browser build",
+   "all": {
+    "frames": 40,
+    "ms": 2568.7,
+    "p95": 3147.7,
+    "cpu": 42.2,
+    "draws": 240,
+    "tris": 5521887
+   },
+   "stops": [
+    {
+     "frames": 5,
+     "ms": 2562.1,
+     "p95": 2590.6,
+     "cpu": 39.3,
+     "draws": 346,
+     "tris": 7988885
+    },
+    {
+     "frames": 5,
+     "ms": 3064.7,
+     "p95": 3498.2,
+     "cpu": 42.6,
+     "draws": 338,
+     "tris": 7461147
+    },
+    {
+     "frames": 5,
+     "ms": 2225.3,
+     "p95": 2286.9,
+     "cpu": 38.2,
+     "draws": 232,
+     "tris": 3868786
+    },
+    {
+     "frames": 5,
+     "ms": 2218.9,
+     "p95": 2345.6,
+     "cpu": 37.8,
+     "draws": 240,
+     "tris": 3924431
+    },
+    {
+     "frames": 5,
+     "ms": 2744.8,
+     "p95": 2782.0,
+     "cpu": 46.0,
+     "draws": 239,
+     "tris": 5521887
+    },
+    {
+     "frames": 5,
+     "ms": 2498.8,
+     "p95": 2614.0,
+     "cpu": 42.2,
+     "draws": 215,
+     "tris": 3887530
+    },
+    {
+     "frames": 5,
+     "ms": 2686.5,
+     "p95": 2886.5,
+     "cpu": 39.1,
+     "draws": 256,
+     "tris": 6114176
+    },
+    {
+     "frames": 5,
+     "ms": 2727.1,
+     "p95": 3147.7,
+     "cpu": 42.9,
+     "draws": 215,
+     "tris": 4349093
+    }
+   ]
+  }
+ },
+ "engine": {
+  "A": {
+   "raw": 1340668,
+   "gzip": 289304
+  },
+  "B": {
+   "raw": 859390,
+   "gzip": 192567
+  },
+  "C": {
+   "raw": 3614873,
+   "gzip": 865657
+  },
+  "D": {
+   "raw": 12324171,
+   "gzip": 2402730
+  },
+  "E": {
+   "raw": 16411078,
+   "gzip": 4707908
+  },
+  "F": {
+   "raw": 7432035,
+   "gzip": 2553193
+  }
+ },
+ "difference": {
+  "A": {
+   "A": 0,
+   "B": 17.29,
+   "C": 12.44,
+   "D": 5.38,
+   "E": 3.84,
+   "F": 3.56
+  },
+  "B": {
+   "A": 17.29,
+   "B": 0,
+   "C": 12.89,
+   "D": 12.99,
+   "E": 16.84,
+   "F": 17.02
+  },
+  "C": {
+   "A": 12.44,
+   "B": 12.89,
+   "C": 0,
+   "D": 11.25,
+   "E": 10.67,
+   "F": 10.8
+  },
+  "D": {
+   "A": 5.38,
+   "B": 12.99,
+   "C": 11.25,
+   "D": 0,
+   "E": 6.11,
+   "F": 6.15
+  },
+  "E": {
+   "A": 3.84,
+   "B": 16.84,
+   "C": 10.67,
+   "D": 6.11,
+   "E": 0,
+   "F": 1.65
+  },
+  "F": {
+   "A": 3.56,
+   "B": 17.02,
+   "C": 10.8,
+   "D": 6.15,
+   "E": 1.65,
+   "F": 0
+  }
+ },
+ "consensus": {
+  "A": 5.18,
+  "B": 16.28,
+  "C": 11.03,
+  "D": 5.45,
+  "E": 4.04,
+  "F": 4.07
+ },
+ "about": "Measured on 22 December 2026 on a four-core machine with no graphics chip, at 640 × 360. Everything was drawn by software, so the milliseconds are huge. Compare them with each other, never with your own screen.",
+ "features": [
+  {
+   "name": "Textured houses, stalls and animals",
+   "got": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Snow and footprints on the cobbles",
+   "got": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Falling snow",
+   "got": [
+    1,
+    0,
+    1,
+    1,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "Chestnut fire and smoke",
+   "got": [
+    1,
+    1,
+    0.5,
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Cast shadows",
+   "got": [
+    1,
+    0,
+    1,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "Lamplight pooling on the snow",
+   "got": [
+    0.5,
+    1,
+    1,
+    0,
+    1,
+    1
+   ]
+  },
+  {
+   "name": "Misty distance",
+   "got": [
+    1,
+    0,
+    1,
+    1,
+    1,
+    1
+   ]
+  }
+ ],
+ "notes": {
+  "A": "Dense snowfall, soft shadows and a cool, even light. The lamps barely brighten the snow, where four of the others show a clear warm pool.",
+  "B": "With this scene's fog on, X3DOM painted everything above eye height in flat fog colour, so its fog is left out here. No snowflakes and no shadows, which is part of why it is quick. Fine dark lines run across the snow.",
+  "C": "Everything is there, with the strongest contrast of the six. The chestnut flames come out as solid blocks instead of soft tongues.",
+  "D": "Calm, even and complete in shape, but the lamps throw no light on the snow and nothing casts a shadow. It ran on WebGL 2 here; your browser will probably use WebGPU.",
+  "E": "Ran on its WebGL 2 fallback, which has no falling snow and drew no shadows. Everything else lands within 1.7% of x3d-cpp, the closest pair of the fifteen, although they were written separately.",
+  "F": "Complete on this list. These pictures and frame times come from its own CPU renderer, because its browser version needs WebGPU on a real graphics chip."
+ },
+ "reach": {
+  "A": 10,
+  "B": 10,
+  "C": 10,
+  "D": 10,
+  "E": 10,
+  "F": 6
+ },
+ "means": {
+  "ms": "X3DOM is quickest, and it also draws the least: no shadows and no falling snow. X_ITE and x3d-cpp take longest and draw the most. On a real graphics chip the order can change completely, because this run mostly shows how much work each engine asks for.",
+  "cpu": "Our two bridges stand out: three.js spends 105 ms of its own code on every frame and Babylon.js 395 ms. About nine tenths of that is one shared routine that picks where each snowflake starts. That is a fault in our bridge code, not a limit of either engine.",
+  "full": "The models are the same for everyone, so the difference is unpacking and setup. Babylon.js is slowest here because the snowflake routine is already running while it loads. x3d-cpp's browser version could not be timed fairly without a graphics chip.",
+  "gz": "The two veteran X3D browsers are the smallest by far. xgpu is the heaviest, because one WebAssembly file carries the whole renderer. All six are small beside the 90 MB of models.",
+  "draws": "xgpu asks the graphics chip for the fewest orders, by drawing repeated things together. X3DOM and X_ITE order each object separately, which costs more on a slow processor. The x3d-cpp count is from its browser version.",
+  "tris": "X_ITE and x3d-cpp send the village several times over, once more for each light that casts a shadow. The three engines that drew no shadows send it about once.",
+  "buf": "X_ITE uploads three to four times more than the rest. That includes data sent again while things move, not just the models.",
+  "prog": "xgpu and x3d-cpp get by with a handful of large programs. The others compile one for each kind of material, which is where late hitches come from."
+ },
+ "how": "Speed, Start, Size and Leanness (draw calls) compare each engine with the best one: the best gets 10, twice as much gets 5, ten times as much gets 1. Picture is the share of the checklist above. Reach is 10 for engines that run on WebGL and 6 for one that needs WebGPU; that is our judgement, not a measurement. A dash means not measured, and it is left out of that engine's average.",
+ "method": [
+  "<b>Same input.</b> One X3D file and one camera path through its own eight viewpoints, computed from the clock, so every engine stands in the same place at the same moment. Sound is taken out of the renderers.",
+  "<b>Same stopwatch.</b> A small script wraps the browser's drawing calls before any engine loads. It counts frames, draw calls, triangles, textures and bytes the same way for all six. Nothing inside the engines is changed.",
+  "<b>Same settings where they exist.</b> Tone mapping is off and shadows are asked for wherever an engine offers them. Some engines drew none even so.",
+  "<b>Reference run.</b> The camera stood still at each stop and at least four frames were timed there. Five engines ran in Chromium on WebGL 2 with Mesa's software driver. x3d-cpp's frame times are from a native build of its own CPU renderer, so only its counts come from the browser. Do not read small gaps as a ranking.",
+  "<b>Your run.</b> The tour plays at double speed, each renderer alone. A browser never draws faster than your screen refreshes, so fast engines can tie; code per frame then tells you more. Background tabs and battery saving slow everything down.",
+  "<b>The judge can be wrong too.</b> Our first reference run used a different software driver, and it hid the cobblestones and footprints in every engine by misplacing the 6 km ground slab. Only a second driver showed it.",
+  "<b>Pictures differ for honest reasons.</b> Snow and smoke are random, animals move, and each engine reads lamps and shadows its own way. A difference between two pictures does not say which one is right."
+ ]
+}
