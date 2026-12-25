@@ -7,7 +7,7 @@ export const LANES = {
   C: { id: 'C', name: 'three.js', by: 'x3d.threejs', version: 'three.js r187', api: 'WebGL 2', lang: 'JavaScript', color: '#00a888', kind: 'X3D bridge' },
   D: { id: 'D', name: 'Babylon.js', by: 'x3d.babylonjs', version: 'Babylon.js 9.32.0', api: 'WebGPU or WebGL 2', lang: 'JavaScript', color: '#d28e05', kind: 'X3D bridge' },
   E: { id: 'E', name: 'xgpu', by: 'x3d.wgpu', version: 'as in v1', api: 'WebGPU or WebGL 2', lang: 'Rust to WebAssembly', color: '#e24d8b', kind: 'X3D renderer' },
-  F: { id: 'F', name: 'x3d-cpp', by: 'Ben Sandbrook', version: 'commit 785e3b2', api: 'WebGPU only', lang: 'C++ to WebAssembly', color: '#0aac23', kind: 'X3D runtime' },
+  F: { id: 'F', name: 'x3d-cpp', by: 'Ben Sandbrook', version: 'commit 60e4639', api: 'WebGPU only', lang: 'C++ to WebAssembly', color: '#0aac23', kind: 'X3D runtime' },
 };
 const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('could not load ' + src)); document.head.append(s); });
 const css = href => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.append(l); };

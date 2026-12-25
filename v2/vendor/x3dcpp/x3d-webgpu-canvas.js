@@ -6,6 +6,7 @@ import { X3DWebGPUView, requestDevice } from './x3d-webgpu.js';
 
 const ACTION_KEYS = { F1: 1, F2: 2, F3: 3, F4: 4, F5: 5, F6: 6, F7: 7, F8: 8, F9: 9, F10: 10, F11: 11, F12: 12,
   Home: 13, End: 14, PageUp: 15, PageDown: 16, ArrowUp: 17, ArrowDown: 18, ArrowLeft: 19, ArrowRight: 20 };
+const VIEWPOINT_KEYS = { Home: 'first', End: 'last', PageDown: 'next', PageUp: 'previous' };
 const NAV_KEY_OF = { ArrowUp: NAV_KEYS.FORWARD, KeyW: NAV_KEYS.FORWARD, ArrowDown: NAV_KEYS.BACK, KeyS: NAV_KEYS.BACK,
   ArrowLeft: NAV_KEYS.LEFT, KeyA: NAV_KEYS.LEFT, ArrowRight: NAV_KEYS.RIGHT, KeyD: NAV_KEYS.RIGHT };
 
@@ -47,6 +48,9 @@ export class WebGPUCanvas {
     this.ctx.configure({ device, format: this.format, alphaMode: 'opaque' });
     this.view = null; this.depth = null; this.size = [0, 0]; this.frames = 0; this.fps = 0;
     this._bindInput();
+    // X3D time is seconds since 1970, so a clock whose one cycle ended long ago stays still.
+    browser.startTime = () => Date.now() / 1000;
+    browser.browserOptions = { ...browser.browserOptions, Antialiased: 'TRUE', TextureQuality: 'Medium' };
     browser.addEventListener('load', () => this._onLoad());
     browser.addEventListener('unload', () => this._drop());
     this._raf = requestAnimationFrame(() => this._frame());
@@ -57,15 +61,23 @@ export class WebGPUCanvas {
   _onLoad() {
     if (this.disposed) return;
     this._drop();
-    this._t0 = performance.now(); this._sized = false;
+    this._readOptions();
+    this._t0 = this.browser.time - performance.now() / 1000; this._sized = false;
     this._resize();
-    this.browser.tick(0);
-    this.view = new X3DWebGPUView(this.device, this.browser, this.format, { fitCamera: false, glyphAtlas: this.glyphAtlas, samples: 4 });
+    this._tick();
+    this.view = new X3DWebGPUView(this.device, this.browser, this.format, { fitCamera: false, glyphAtlas: this.glyphAtlas, samples: this.samples });
     this.view.sync(true);
-    // Hold the first frame until the world's images have decoded (their GPU readback waits on the queue).
+    // Hold the first frame until the world's shaders have compiled and its images have decoded (their GPU readback waits on the queue).
     const view = this.view;
     this.waiting = true;
-    this.ready = view.texturesReady().finally(() => { if (this.view === view) this.waiting = false; });
+    this.ready = Promise.all([view.programsReady(), view.texturesReady()]).finally(() => { if (this.view === view) this.waiting = false; });
+  }
+  // Antialiased as the world has it now. The view follows TextureQuality itself.
+  _readOptions() {
+    const samples = this.browser.browserOption('Antialiased') === 'FALSE' ? 1 : 4;
+    if (samples === this.samples) return;
+    this.samples = samples; this._sized = false;
+    if (this.view) this.view.samples = samples;
   }
   _resize() {
     const dpr = Math.min(2, devicePixelRatio || 1), cw = Math.max(1, this.canvas.clientWidth), ch = Math.max(1, this.canvas.clientHeight);
@@ -74,10 +86,16 @@ export class WebGPUCanvas {
     this.size = [w, h]; this._sized = true;
     this.canvas.width = w; this.canvas.height = h;
     this.depth?.destroy(); this.msaa?.destroy();
-    // 4x MSAA: draw into a multisampled colour target that resolves into the canvas.
-    this.depth = this.device.createTexture({ size: [w, h], format: 'depth32float', sampleCount: 4, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
-    this.msaa = this.device.createTexture({ size: [w, h], format: this.format, sampleCount: 4, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+    // 4x MSAA: draw into a multisampled colour target that resolves into the canvas. With one
+    // sample a frame goes to the canvas itself.
+    const { samples } = this;
+    this.depth = this.device.createTexture({ size: [w, h], format: 'depth32float', sampleCount: samples, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+    this.msaa = samples === 1 ? null : this.device.createTexture({ size: [w, h], format: this.format, sampleCount: samples, usage: GPUTextureUsage.RENDER_ATTACHMENT });
     if (this.browser.session) this.browser.setSurface(cw, ch);   // Layout PIXEL units are CSS pixels
+  }
+  _tick() {
+    const br = this.browser;
+    br.tick(Math.max(this._t0 + performance.now() / 1000, br.time));
   }
   _frame() {
     if (this.disposed) return;
@@ -90,10 +108,12 @@ export class WebGPUCanvas {
     if (this._inFlight >= 2) return;
     this._resize();
     if (this._wheel) { br.zoom(this._wheel); this._wheel = 0; }
-    br.tick(Math.max((performance.now() - this._t0) / 1000, br.time));
+    this._tick();
+    this._readOptions(); this._resize();
     this.view.sync(false);
     const enc = this.device.createCommandEncoder();
-    this.view.render(enc, this.msaa.createView(), this.depth.createView(), this.size[0], this.size[1], this.ctx.getCurrentTexture().createView());
+    const canvas = this.ctx.getCurrentTexture().createView();
+    this.view.render(enc, this.msaa?.createView() ?? canvas, this.depth.createView(), this.size[0], this.size[1], this.msaa ? canvas : undefined);
     this.device.queue.submit([enc.finish()]);
     this._inFlight = (this._inFlight || 0) + 1;
     Promise.resolve(this.device.queue.onSubmittedWorkDone()).finally(() => { this._inFlight--; });
@@ -103,22 +123,22 @@ export class WebGPUCanvas {
     if (now - this._fpsAt >= 1000) { this.fps = Math.round(this.frames * 1000 / (now - this._fpsAt)); this.frames = 0; this._fpsAt = now; }
     this.onFrame?.(this);
   }
-  // The pick ray through a canvas point (x, y in [0, 1] from the top left), from the bound camera.
-  _ray(x, y) {
-    const c = this.browser.camera(), { rot, eye } = invRigid(c.view);
-    const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
+  // The pick ray through a point (x, y in [0, 1] from the top left) of a viewport, from camera `c`,
+  // and the distance along it to the far plane.
+  _ray(c, x, y, aspect) {
+    const { rot, eye } = invRigid(c.view), far = c.far_limited ? c.far_plane : Infinity;
     const nx = x * 2 - 1, ny = 1 - y * 2;
     if (c.ortho) {
       let [l, b, r, t] = c.ortho_extent;
       const cx = (l + r) / 2, cy = (b + t) / 2; let hw = (r - l) / 2, hh = (t - b) / 2;
       if (aspect > hw / hh) hw = hh * aspect; else hh = hw / aspect;
       const o = rotate(rot, [cx + nx * hw, cy + ny * hh, 0]);
-      return { origin: [eye[0] + o[0], eye[1] + o[1], eye[2] + o[2]], direction: rotate(rot, [0, 0, -1]) };
+      return { origin: [eye[0] + o[0], eye[1] + o[1], eye[2] + o[2]], direction: rotate(rot, [0, 0, -1]), far };
     }
     const tan = Math.tan((c.field_of_view > 0 ? c.field_of_view : Math.PI / 4) / 2);   // fieldOfView spans the smaller side
     const tx = aspect >= 1 ? tan * aspect : tan, ty = aspect >= 1 ? tan : tan / aspect;
     const d = rotate(rot, [nx * tx, ny * ty, -1]), n = Math.hypot(...d);
-    return { origin: eye, direction: d.map(v => v / n) };
+    return { origin: eye, direction: d.map(v => v / n), far: far * n };
   }
   _bindInput() {
     const cv = this.canvas, br = this.browser;
@@ -126,8 +146,24 @@ export class WebGPUCanvas {
     this._pointers = new Map(); this._mods = 0; this._wheel = 0;
     const norm = ev => { const r = cv.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height]; };
     const send = (x, y, button, present = true) => {
-      const { origin, direction } = this._ray(x, y);
-      br.setPointer({ x, y: 1 - y, origin, direction, button, present, modifiers: this._mods });
+      const aspect = cv.clientWidth / Math.max(1, cv.clientHeight), layers = this.view?.layers || [];
+      const whole = l => l.viewport.join() === '0,1,0,1';
+      let own = null;   // where the pointer is in the navigation layer's viewport
+      if (layers.length > 1 || layers.some(l => !whole(l))) {
+        // Each layer has its own camera and viewport, so one pointer is a different ray in each.
+        const rays = [];
+        for (const l of layers) {
+          const [left, right, bottom, top] = l.viewport, w = right - left, h = top - bottom;
+          if (!(w > 0 && h > 0)) continue;
+          const u = (x - left) / w, v = (y - (1 - top)) / h, r = this._ray(l.camera, u, v, aspect * w / h);
+          const inside = u >= 0 && u < 1 && v >= 0 && v < 1;
+          rays.push({ layer: l.ordinal, origin: r.origin, direction: r.direction, distance: inside && l.pickable ? r.far : 0 });
+          if (l.active) own = { x: u, y: 1 - v, origin: r.origin, direction: r.direction };
+        }
+        br.setLayerRays(rays);
+      }
+      own ??= { x, y: 1 - y, ...this._ray(br.camera(), x, y, aspect) };
+      br.setPointer({ x: own.x, y: own.y, origin: own.origin, direction: own.direction, button, present, modifiers: this._mods });
     };
     const modsOf = ev => (ev.shiftKey ? MODIFIERS.SHIFT : 0) | (ev.ctrlKey || ev.metaKey ? MODIFIERS.CTRL : 0) | (ev.altKey ? MODIFIERS.ALT : 0);
     const gesture = () => {
@@ -158,14 +194,17 @@ export class WebGPUCanvas {
         if (p.button === 1 || p.button === 2) { br.pan(dx, -dy); return; }
       }
       if (this._pointers.size < 2) send(x, y, !!p && p.button === 0);
-      if (!p) { const t = br.pointerTarget(); cv.style.cursor = t.sensor || t.anchor ? 'pointer' : ''; cv.title = t.anchor ? t.description : ''; }
+      if (!p) { const t = br.pointerTarget(); cv.style.cursor = t.sensor || t.anchor ? 'pointer' : ''; cv.title = t.description; }
+      else if (ev.pointerType === 'mouse' && cv.style.cursor !== 'pointer') cv.style.cursor = 'grabbing';
     });
     const up = ev => {
       if (!this._pointers.has(ev.pointerId)) return;
       const p = this._pointers.get(ev.pointerId); this._pointers.delete(ev.pointerId);
       const [x, y] = norm(ev);
       if (this._pointers.size === 1) { const [q] = this._pointers.values(); this._g = null; send(q.x, q.y, false); return; }
-      if (this._pointers.size === 0 && p.button === 0) send(x, y, false);
+      if (cv.style.cursor === 'grabbing') cv.style.cursor = '';
+      // A cancelled touch leaves the view, so the release is not a click on what it was over.
+      if (this._pointers.size === 0 && p.button === 0 && br.session) send(x, y, false, ev.type !== 'pointercancel');
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('pointerleave', ev => { if (!this._pointers.size && br.session) { const [x, y] = norm(ev); send(x, y, false, false); } });
@@ -175,25 +214,42 @@ export class WebGPUCanvas {
       const px = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaMode === 2 ? ev.deltaY * 400 : ev.deltaY;
       this._wheel -= px * (ev.ctrlKey ? 0.01 : 0.0015);
     }, { passive: false });
-    cv.addEventListener('dblclick', () => br.session && br.viewAll());
-    const key = (ev, down) => {
+    cv.addEventListener('dblclick', () => {
+      const t = br.session && br.pointerTarget();
+      if (t && !t.sensor && !t.anchor) br.viewObject(); // two clicks on a sensor are for the world
+    });
+    // Held keys by code, each with what releases it: the character a key-up reports can differ from
+    // its key-down's (Shift changed in between), and a canvas that loses focus gets no key-up at all.
+    const held = new Map();
+    const release = code => { const up = held.get(code); held.delete(code); if (br.session) up?.(); };
+    br.addEventListener('unload', () => held.clear());
+    cv.addEventListener('keydown', ev => {
       if (!br.session) return;
       this._mods = modsOf(ev);
-      if (ev.key === 'Shift') br.modifierKey(1, down); else if (ev.key === 'Control') br.modifierKey(2, down); else if (ev.key === 'Alt') br.modifierKey(3, down);
-      const nav = NAV_KEY_OF[ev.code];
-      if (nav) { br.navKey(nav, down); ev.preventDefault(); }
-      if (ACTION_KEYS[ev.key]) br.actionKey(ACTION_KEYS[ev.key], down);
-      else if (ev.key.length === 1) br.keyCharacter(ev.key, down);
-      if (!down) return;
-      if (ev.key === 'PageDown' || ev.key === 'PageUp') {
-        const vps = br.viewpoints(); if (!vps.length) return;
-        const cur = Math.max(0, vps.findIndex(v => v.bound));
-        br.bindViewpoint((cur + (ev.key === 'PageDown' ? 1 : vps.length - 1)) % vps.length); ev.preventDefault();
-      } else if (ev.key === 'Home') { br.resetView(); ev.preventDefault(); }
-      else if (ev.key === 'End') { br.viewAll(); ev.preventDefault(); }
-    };
-    cv.addEventListener('keydown', ev => key(ev, true));
-    cv.addEventListener('keyup', ev => key(ev, false));
-    cv.addEventListener('blur', () => { for (const k of Object.values(NAV_KEYS)) br.session && br.navKey(k, false); });
+      const which = { Shift: 1, Control: 2, Alt: 3 }[ev.key], action = ACTION_KEYS[ev.key];
+      const nav = ev.ctrlKey || ev.metaKey || ev.altKey ? undefined : NAV_KEY_OF[ev.code];
+      const repeat = held.has(ev.code), ups = [];
+      const press = fn => { fn(true); ups.push(fn); };
+      if (which) press(down => br.modifierKey(which, down));
+      if (nav) press(down => br.navKey(nav, down));
+      if (action) press(down => br.actionKey(action, down));
+      else if (ev.key.length === 1) press(down => br.keyCharacter(ev.key, down));
+      else if (ev.key === 'Enter') br.stringKey('terminate');
+      else if (ev.key === 'Backspace') br.stringKey('delete');
+      if (!repeat) held.set(ev.code, () => ups.forEach(fn => fn(false)));
+      if (nav) ev.preventDefault();
+      // Ctrl, Alt and Command combinations belong to the page and the browser.
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const step = VIEWPOINT_KEYS[ev.key];   // §G.2 of ISO/IEC 19775-1
+      if (!step) return;
+      if (br.viewpoints().length) br.changeViewpoint(step);
+      else if (step === 'first') br.resetView();
+      else if (step === 'last') br.viewAll();
+      ev.preventDefault();
+    });
+    const releaseAll = () => { for (const code of [...held.keys()]) release(code); };
+    // macOS sends no key-up for a key let go while Command is down.
+    cv.addEventListener('keyup', ev => { this._mods = modsOf(ev); if (ev.key === 'Meta') releaseAll(); else release(ev.code); });
+    cv.addEventListener('blur', () => { this._mods = 0; releaseAll(); });
   }
 }

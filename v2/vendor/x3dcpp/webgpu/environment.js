@@ -1,49 +1,7 @@
+import { SHADERS } from './shaders.js';
 import { C } from '../x3d_c.js';
 import { ENV_BYTES, SH_BYTES } from './layout.js';
-import { SH_BASIS } from './shading.js';
 import { contentKey } from './textures.js';
-
-// Project a bottom-up cube into irradiance / pi, as projectIrradiance does.
-// Each invocation integrates one face column. The second pass sums columns and
-// applies the cosine-lobe convolution to each band, once per captured image.
-const IRRADIANCE_WGSL = SH_BASIS + /* wgsl */`
-@group(0) @binding(0) var cube : texture_2d_array<f32>;
-@group(0) @binding(1) var<storage, read_write> columns : array<array<vec4f, 9>>;
-@group(0) @binding(2) var<storage, read_write> coefficients : array<vec4f, 9>;
-@group(0) @binding(3) var<uniform> faces : array<vec4u, 6>;
-@compute @workgroup_size(64) fn project(@builtin(global_invocation_id) id : vec3u) {
-  let n = faces[id.y].yz;
-  if (id.x >= n.x) { return; }
-  var sum : array<vec3f, 9>;
-  let u = 2.0 * (f32(id.x) + 0.5) / f32(n.x) - 1.0;
-  for (var y = 0u; y < n.y; y++) {
-    let v = 2.0 * (f32(y) + 0.5) / f32(n.y) - 1.0;
-    var d : vec3f;
-    switch id.y {
-      case 0u: { d = vec3f(u, v, -1.0); }
-      case 1u: { d = vec3f(-u, v, 1.0); }
-      case 2u: { d = vec3f(1.0, v, u); }
-      case 3u: { d = vec3f(-1.0, v, -u); }
-      case 4u: { d = vec3f(u, 1.0, v); }
-      default: { d = vec3f(u, -1.0, -v); }
-    }
-    let r2 = 1.0 + u*u + v*v;
-    let weight = 4.0 / f32(n.x*n.y) / (r2 * sqrt(r2));
-    let c = textureLoad(cube, vec2u(id.x, y), id.y, 0).xyz;
-    let linear = select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(0.04045));
-    let basis = shBasis(d / length(d));
-    for (var k = 0u; k < 9u; k++) { sum[k] += linear * basis[k] * weight; }
-  }
-  let column = id.y * textureDimensions(cube).x + id.x;
-  for (var k = 0u; k < 9u; k++) { columns[column][k] = vec4f(sum[k], 0.0); }
-}
-@compute @workgroup_size(9) fn convolve(@builtin(local_invocation_index) k : u32) {
-  var sum = vec4f(0.0);
-  for (var i = 0u; i < arrayLength(&columns); i++) { sum += columns[i][k]; }
-  let band = select(select(0.25, 2.0 / 3.0, k < 4u), 1.0, k == 0u);
-  coefficients[k] = sum * band;
-}
-`;
 
 const sameWords = (a, b) => !!b && a.length === b.length && a.every((x, i) => x === b[i]);
 // Cube textures with the captures drawn into them: a generated cube keeps its
@@ -71,8 +29,8 @@ export const environmentMethods = {
         const texture = (i, which) => {
           const t = br._read('x3d_texture_data', b.fn.x3d_environment_lights_texture, lights, i, which);
           const ref = { nearestMask: nearest(t.mag_filter) ? 0x3f : 0 };
-          if (t.source === C.X3D_TEXTURE_GENERATED_CUBE) return { ...ref, target: t.target };
-          if (t.source !== C.X3D_TEXTURE_CUBE) return null;
+          if (t.source === C.X3D_TEXTURE_SOURCE_GENERATED_CUBE) return { ...ref, target: t.target };
+          if (t.source !== C.X3D_TEXTURE_SOURCE_CUBE) return null;
           if (t.stage_count || (t.rgba && t.depth === 6)) {
             const faces = this._cubeFaces(t, k => b.fill('x3d_texture_data', b.fn.x3d_environment_lights_texture_stage_at, lights, i, which, k)[1]);
             ref.nearestMask = faces.reduce((mask, f, k) => nearest(f?.mag) ? mask | (1 << k) : mask, 0);
@@ -102,7 +60,8 @@ export const environmentMethods = {
         for (let i = 0; i < n; i++) {
           const light = br._read('x3d_environment_light_data', b.fn.x3d_environment_lights_at, lights, i);
           const p = light.diffuse_coefficients >> 2;
-          this.environmentLights.push({ ...light, sh: p ? br.M.HEAPF32.slice(p, p + 27) : null,
+          this.environmentLights.push({ ...light, // Irradiance as authored; the shader reads irradiance / pi.
+            sh: p ? br.M.HEAPF32.slice(p, p + 27).map(x => x / Math.PI) : null,
             diffuse: light.has_diffuse_texture ? texture(i, C.X3D_ENVIRONMENT_DIFFUSE) : null,
             specular: light.has_specular_texture ? texture(i, C.X3D_ENVIRONMENT_SPECULAR) : null });
         }
@@ -145,7 +104,7 @@ export const environmentMethods = {
   _projectIrradiance(encoder, image) {
     const d = this.device;
     if (!this.shared.irradiance) {
-      const module = d.createShaderModule({ label: 'irradiance', code: IRRADIANCE_WGSL });
+      const module = d.createShaderModule({ label: 'irradiance', code: SHADERS.irradiance });
       const pipeline = entryPoint => d.createComputePipeline({ layout: 'auto', compute: { module, entryPoint } });
       this.shared.irradiance = { project: pipeline('project'), convolve: pipeline('convolve') };
     }

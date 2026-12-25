@@ -28,6 +28,8 @@ function transpose(m, out = new Float32Array(16), offset = 0) {
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) out[offset + c * 4 + r] = m[r * 4 + c];
   return out;
 }
+/** Whether a model reverses the winding of its triangles. */
+const mirrored = m => m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) < 0;
 const xformPoint = (m, p) => [0, 1, 2].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]);
 const xformDir = (m, d) => [0, 1, 2].map(r => m[r] * d[0] + m[4 + r] * d[1] + m[8 + r] * d[2]);
 
@@ -87,5 +89,7 @@ function rowDot3(m, r, v, i = 0) {
 function pointCoord32(m, r, v, i = 0) {
   return f32(rowDot3(m, r, v, i) + m[12 + r]);
 }
+/** Eye-space z of a placement's local point `p`, the sort key of blended items. */
+const eyeDepth = (view, model, p) => pointCoord32(view, 2, [0, 1, 2].map(r => pointCoord32(model, r, p)));
 
-export { mul, invert, transpose, xformPoint, xformDir, cubeFaceViews, f32, mul32, rowDot3, pointCoord32 };
+export { mul, invert, transpose, xformPoint, xformDir, cubeFaceViews, f32, mul32, rowDot3, pointCoord32, eyeDepth, mirrored };
