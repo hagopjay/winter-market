@@ -1,3 +1,6 @@
+import { resolveURL } from './urls.js';
+import { C } from '../x3d_c.js';
+
 // §18.2.2 whether a decoded image carries alpha, as the CPU decoders report it: a PNG by its colour
 // type (grey+alpha, RGBA) or a tRNS chunk, a JPEG never; any other format by a pixel alpha below 255.
 function imageAlpha(bytes, rgba) {
@@ -141,7 +144,7 @@ export function contentKey(bytes) {
   contentKeys.set(bytes, key = `${n}:${a >>> 0}:${b >>> 0}`);
   return key;
 }
-const imageKey = im => im && im.rgba && im.width && im.height ? `${im.width}x${im.height}:${contentKey(im.rgba)}` : '-';
+export const imageKey = im => im && im.rgba && im.width && im.height ? `${im.width}x${im.height}:${contentKey(im.rgba)}` : '-';
 
 export const textureMethods = {
   // Reference-counted uploads shared by everything that samples the same source.
@@ -168,6 +171,30 @@ export const textureMethods = {
       rec.texture.destroy();
       this.texCache.delete(key);
     }
+  },
+  // The texture uniforms and bind group of a material. Items whose words and
+  // textures are equal share one, so they can be drawn as instances.
+  _texGroup(buffer, words, textures) {
+    this.device.queue.writeBuffer(buffer, 0, words);
+    return this.device.createBindGroup({ layout: this.texLayout, entries: [{ binding: 0, resource: { buffer } },
+      ...textures.map((t, k) => ({ binding: k + 1, resource: t.createView({ dimension: '2d-array' }) }))] });
+  },
+  _sharedTexGroup(words, textures) {
+    const key = contentKey(words), records = this.texGroups.get(key) ?? [];
+    let record = records.find(r => r.textures.every((t, k) => t === textures[k]) && r.words.every((w, i) => w === words[i]));
+    if (!record) {
+      const buffer = this.device.createBuffer({ size: words.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      record = { key, words, textures: textures.slice(), buffer, group: this._texGroup(buffer, words, textures), refs: 0 };
+      this.texGroups.set(key, [...records, record]);
+    }
+    record.refs++;
+    return record;
+  },
+  _releaseTexGroup(record) {
+    if (!record || --record.refs) return;
+    record.buffer.destroy();
+    const rest = this.texGroups.get(record.key).filter(r => r !== record);
+    if (rest.length) this.texGroups.set(record.key, rest); else this.texGroups.delete(record.key);
   },
   _shared2D(img, mipmaps) {
     return this._cachedTexture(`2d:${+mipmaps}:${imageKey(img)}`, () => this._uploadTexture(img, mipmaps));
@@ -233,6 +260,7 @@ export const textureMethods = {
       }
     }
     const t = this.device.createTexture({ size: [w, h], format: 'rgba8unorm', mipLevelCount: levels.length,
+      viewFormats: ['rgba8unorm-srgb'],
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
     levels.forEach((data, level) => {
       const lw = Math.max(1, w >> level), lh = Math.max(1, h >> level);
@@ -278,32 +306,46 @@ export const textureMethods = {
     return t;
   },
 
-  // A volume (RGBA8, x fastest, then y, then z) as its slices stacked bottom to top. A
+  // A volume's pixels (RGBA8, x fastest, then y, then z), or null without them. A
   // ComposedTexture3D takes the first slice's size; others are sampled to it (nearest).
-  _uploadVolume(vol) {
+  _volumePixels(vol) {
     let { width: w, height: h, depth: d, rgba } = vol;
     if (vol.slices) {
       const sl = vol.slices;
-      if (!sl.length || sl.some(x => !x || !x.rgba || !x.width || !x.height)) return this.white;
+      if (!sl.length || sl.some(x => !x || !x.rgba || !x.width || !x.height)) return null;
       w = sl[0].width; h = sl[0].height; d = sl.length; rgba = new Uint8Array(w * h * d * 4);
       sl.forEach((p, z) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const sx = Math.floor(x * p.width / w), sy = Math.floor(y * p.height / h);
         rgba.set(p.rgba.subarray((sy * p.width + sx) * 4, (sy * p.width + sx) * 4 + 4), ((z * h + y) * w + x) * 4); } });
     }
-    if (!w || !h || !d || !rgba) return this.white;
-    const t = this.device.createTexture({ size: [w, h * d], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-    this.device.queue.writeTexture({ texture: t }, rgba, { bytesPerRow: w * 4 }, [w, h * d]);
-    t.levels = 1; t.volume = [w, h, d, 1];
+    return w && h && d && rgba ? { width: w, height: h, depth: d, rgba } : null;
+  },
+  // A volume as its slices stacked bottom to top, in as many layers as they need.
+  _uploadVolume(vol) {
+    const pixels = this._volumePixels(vol);
+    if (!pixels) return this.white;
+    const { width: w, height: h, depth: d, rgba } = pixels;
+    const { maxTextureDimension2D: max, maxTextureArrayLayers } = this.device.limits;
+    const perLayer = Math.min(d, Math.floor(max / h)), layers = Math.ceil(d / perLayer);
+    if (w > max || h > max || layers > maxTextureArrayLayers) return this.white;
+    const t = this.device.createTexture({ size: [w, h * perLayer, layers], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    for (let layer = 0; layer < layers; layer++) {
+      const first = layer * perLayer, rows = h * Math.min(perLayer, d - first);
+      this.device.queue.writeTexture({ texture: t, origin: [0, 0, layer] },
+        rgba.subarray(first * w * h * 4, (first * h + rows) * w * 4), { bytesPerRow: w * 4 }, [w, rows]);
+    }
+    t.levels = 1; t.volume = [w, h, d, perLayer];
     return t;
   },
 
-  // Decode an ImageTexture url the SDK has no pixels for: RGBA8, bottom row first, no colour conversion.
+  // Decode a texture url the SDK has no pixels for: RGBA8, bottom row first, no colour conversion.
   // Decoded images by url list and base, shared by every item and rebuild that names them.
-  _decodeURL(urls, base, { cube = false, generation = 0n } = {}) {
-    const key = JSON.stringify([urls, base || '', cube]);
+  // `volume` also reads the volume files of an ImageTexture3D.
+  _decodeURL(urls, base, { cube = false, volume = false, generation = 0n } = {}) {
+    const key = JSON.stringify([urls, base || '', cube, volume]);
     let p = this.decoded.get(key);
     if (!p || p.generation !== generation) {
-      this.decoded.set(key, p = this._fetchImage(urls, base, cube));
+      this.decoded.set(key, p = this._fetchImage(urls, base, cube, volume));
       p.generation = generation;
       p.then(img => { p.image = img; });
     }
@@ -320,22 +362,46 @@ export const textureMethods = {
     if (images.some(img => img instanceof Promise)) this._whenDecoded(Promise.all(images), install);
     else install(images);
   },
+  // Install a volume with its pixels, unless its file cannot be read.
+  _whenVolume(volume, install) {
+    if (volume.slices) this._whenCubeFaces(volume.slices, slices => install({ ...volume, slices }));
+    else if (volume.rgba) install(volume);
+    else this._whenDecoded(this._decodeURL(volume.urls, volume.base, { volume: true, generation: volume.refresh }),
+      voxels => { if (voxels) install({ ...volume, ...voxels }); });
+  },
+  // The voxels of a volume file, or null for any other.
+  _decodeVoxels(bytes) {
+    const br = this.browser, { b, M } = br;
+    return b.scoped(a => {
+      const data = a.bytes(bytes.length), out = a.out();
+      M.HEAPU8.set(bytes, data);
+      if (b.fn.x3d_voxels_decode(data, bytes.length, out) !== C.X3D_OK) return null;
+      const voxels = b.u32(out);
+      try {
+        const { width, height, depth, components, rgba } = br._read('x3d_voxel_data', b.fn.x3d_voxels_view, voxels);
+        return { width, height, depth, components, rgba: M.HEAPU8.slice(rgba, rgba + width * height * depth * 4) };
+      } finally { b.fn.x3d_voxels_free(voxels); }
+    });
+  },
   _whenDecoded(decoded, install) {
     if (decoded.image !== undefined) { install(decoded.image); return; }
     const p = decoded.then(install).finally(() => this.pending.delete(p));
     this.pending.add(p);
   },
-  async _fetchImage(urls, base, cube) {
+  async _fetchImage(urls, base, cube, volume) {
+    let error = '';
     for (const u of urls) {
       try {
-        const res = await fetch(new URL(u, base || document.baseURI));
-        if (!res.ok) continue;
+        const res = await fetch(resolveURL(u, base));
+        if (!res.ok) { error = `HTTP ${res.status}`; continue; }
         const blob = await res.blob(), head = new Uint8Array(await blob.arrayBuffer());
         if (cube && String.fromCharCode(...head.subarray(0, 4)) === 'DDS ') {
           const image = ddsCube(head, this.device.limits.maxTextureDimension2D);
-          if (image === undefined) continue; // Malformed or unsupported DDS.
+          if (image === undefined) { error = 'malformed or unsupported DDS'; continue; }
           return image;
         }
+        const voxels = volume && this._decodeVoxels(head);
+        if (voxels) return voxels;
         const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'flipY' });
         // A successfully resolved 2D image stops URL fallback but has no cube layers.
         if (cube) { bmp.close(); return null; }
@@ -350,9 +416,11 @@ export const textureMethods = {
         const src = new Uint8Array(buf.getMappedRange()), rgba = new Uint8Array(bmp.width * bmp.height * 4);
         for (let y = 0; y < bmp.height; y++) rgba.set(src.subarray(y * row, y * row + bmp.width * 4), y * bmp.width * 4);
         buf.unmap(); buf.destroy(); t.destroy();
-        return { width: bmp.width, height: bmp.height, rgba, alpha: imageAlpha(head, rgba) };
-      } catch { /* next url */ }
+        return { width: bmp.width, height: bmp.height, depth: 1, rgba, alpha: imageAlpha(head, rgba) };
+      } catch (e) { error = e.message; }   // next url
     }
+    if (error) this.browser.dispatchEvent(new CustomEvent('resource',
+      { detail: { url: resolveURL(urls.at(-1), base).href, kind: 'texture', state: 'failed', error } }));
     return null;
   }
 };

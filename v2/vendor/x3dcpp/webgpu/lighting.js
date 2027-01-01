@@ -1,6 +1,7 @@
 import { C } from '../x3d_c.js';
 import { SHADOW_SIDE, MAX_SHADOW_FACES, LIGHT_BYTES, MAX_PROJECTORS, EYE_TO_WORLD_OFF,
-  FRAME_BYTES, STRIDE } from './layout.js';
+  FRAME_BYTES, WIDE_STRIDE } from './layout.js';
+import { buildOccluders, occluderCount, triangleOrder } from './occluders.js';
 import { invert, xformPoint, xformDir, cubeFaceViews, f32, mul32, rowDot3, pointCoord32 } from './math.js';
 
 export const shadowEnabled = l => l.shadows && l.shadow_intensity > 0;
@@ -100,8 +101,19 @@ export const lightingMethods = {
   },
 
   // §42 projectors, the images they project (one atlas) and the items each reaches.
-  _readProjectors() {
+  // `values`: only their values changed, so keep the images and scopes.
+  _readProjectors(values) {
     const br = this.browser, b = br.b, M = br.M;
+    if (values) {
+      b.scoped(a => {
+        const out = a.out(); br._check(b.fn.x3d_session_projectors(br.session, out));
+        const pp = b.u32(out);
+        try {
+          this.projectors.forEach((P, i) => Object.assign(P, br._read('x3d_projector_data', b.fn.x3d_projectors_at, pp, i)));
+        } finally { b.fn.x3d_projectors_free(pp); }
+      });
+      return;
+    }
     const gen = (this.projectorGen = (this.projectorGen || 0) + 1);
     const read = b.scoped(a => {
       const out = a.out(); br._check(b.fn.x3d_session_projectors(br.session, out));
@@ -109,6 +121,7 @@ export const lightingMethods = {
       try {
         const cnt = a.out(); br._check(b.fn.x3d_projectors_count(pp, cnt));
         const n = Math.min(MAX_PROJECTORS, b.u32(cnt)), list = [];
+        if (!n && !this.projectors.length) return null;
         for (let i = 0; i < n; i++) {
           const P = br._read('x3d_projector_data', b.fn.x3d_projectors_at, pp, i);
           let img = null;
@@ -131,6 +144,7 @@ export const lightingMethods = {
         return { list, masks };
       } finally { b.fn.x3d_projectors_free(pp); }
     });
+    if (!read) return;
     this.projectors = read.list;
     for (const [id, mask] of read.masks) this.items.get(id).projectorMask = mask;
     this._whenImages(this.projectors.map(P => P.img), imgs => {
@@ -166,49 +180,39 @@ export const lightingMethods = {
   // SceneRender §42.3.1 tests the layer's indexed triangles, including blended
   // shapes and casters outside the projector's scope. Use the placement meshes
   // before particle expansion, viewport clipping and material discards.
-  _projectorTriangles(layer, view, used) {
+  _projectorCasters(layer, view, used) {
     let mask = 0;
     this.projectors.forEach((p, i) => { if (shadowEnabled(p)) mask |= 1 << i; });
     if (!mask || !layer.items.some(it => it.projectorMask & mask)) return null;
 
+    // Cube users contribute to the layer bounds even when excluded from a face.
+    const scale = f32(this._bounds(layer.boundsItems || layer.items, true).diag);
+    const inverseScale = scale > 0 ? f32(1 / scale) : 1;
     const casters = [];
-    let count = 0;
-    for (const it of layer.items) {
-      const mesh = it.mesh;
-      if (!it.castShadow || mesh.topology !== C.X3D_TRIANGLES || (!it.volume && !mesh.ib)) continue;
+    for (const { id, mesh, model, castShadow, volume, sourceBrowser } of layer.items) {
+      if (!castShadow || mesh.topology !== C.X3D_TOPOLOGY_TRIANGLES || (!volume && !mesh.ib)) continue;
       // Cache the CPU arrays only for meshes used by projector rays. A skin
       // pose or geometry change replaces the mesh, including this cache.
       if (!mesh.indices) {
-        const { positions, indices } = (it.sourceBrowser || this.browser).itemMesh(it.id, true);
+        const { positions, indices } = (sourceBrowser || this.browser).itemMesh(id, true);
         mesh.positions = positions;
         mesh.indices = indices;
       }
       if (!mesh.indices) continue;
-      count += Math.floor(mesh.indices.length / 3);
-      casters.push(it);
+      if (mesh.triangleOrder?.length !== Math.floor(mesh.indices.length / 3))
+        mesh.triangleOrder = triangleOrder(mesh.positions, mesh.indices);
+      const center = mesh.lo.map((lo, k) => (lo + mesh.hi[k]) / 2);
+      casters.push({ positions: mesh.positions, indices: mesh.indices, order: mesh.triangleOrder,
+        center: xformPoint(model, center), transform: mul32(view, model) });
     }
-    if (!count) return null;
-    const size = count * 48;  // three 16-byte aligned vec3f per triangle
+    const size = 48 * occluderCount(casters.map(c => c.order.length));  // three 16-byte vectors an element
+    if (!size) return null;
     if (size > this.device.limits.maxStorageBufferBindingSize)
-      throw new RangeError('projector triangles exceed storage binding limit');
-    // Cube users contribute to the layer bounds even when excluded from a face.
-    const scale = f32(this._bounds(layer.boundsItems || layer.items, true).diag);
-    const inverseScale = scale > 0 ? f32(1 / scale) : 1;
-    const data = new Float32Array(size / 4);
-    let o = 0;
-    for (const { mesh, model } of casters) {
-      const mv = mul32(view, model);
-      const { positions, indices } = mesh;
-      const end = indices.length - indices.length % 3;
-      for (let j = 0; j < end; j++, o += 4) {
-        for (let r = 0; r < 3; r++)
-          data[o + r] = pointCoord32(mv, r, positions, indices[j] * 3) * inverseScale;
-      }
-    }
+      throw new RangeError('projector casters exceed storage binding limit');
     const buffer = this._pooled(this.lightPool, used.lights++, size, GPUBufferUsage.STORAGE);
-    // This slot may have held light records. Don't retain a second copy of the triangle mesh.
+    // This slot may have held light records. Don't retain a second copy of the casters.
     this.staging.delete(buffer);
-    this.device.queue.writeBuffer(buffer, 0, data);
+    this.device.queue.writeBuffer(buffer, 0, buildOccluders(casters, inverseScale));
     return { mask, inverseScale, binding: { buffer, size } };
   },
 
@@ -234,7 +238,7 @@ export const lightingMethods = {
       }
       if (!shadowEnabled(l) || faces.length === MAX_SHADOW_FACES) return;
       const scoped = draws.filter(d => d.it.mesh.ib && d.it.mesh.count && d.it.lights.includes(i));
-      const casters = scoped.filter(d => !d.blend && d.it.castShadow && d.it.mesh.topology === C.X3D_TRIANGLES);
+      const casters = scoped.filter(d => !d.blend && d.it.castShadow && d.it.mesh.topology === C.X3D_TOPOLOGY_TRIANGLES);
       if (!casters.length) return;
       const p = layer.camera.hostProjection;
       const views = shadowFrusta(l, scoped, p && mul32(p, view));
@@ -254,14 +258,15 @@ export const lightingMethods = {
       this.shadowDepth = this.device.createTexture({ size: [SHADOW_SIDE, SHADOW_SIDE, faces.length],
         format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
     }
-    return { faces, buffer, depth: this.shadowDepth, occluders: this._projectorTriangles(layer, view, used) };
+    return { faces, buffer, depth: this.shadowDepth, occluders: this._projectorCasters(layer, view, used) };
   },
 
   _drawShadowMaps(encoder, lighting, used) {
     if (!lighting.faces.length) return;
-    const depthOnly = this.shared.depthOnly ??= this.device.createRenderPipeline({
+    const depthOnly = (this.shared.depthOnly ??= {});
+    const depthPipeline = stride => depthOnly[stride] ??= this.device.createRenderPipeline({
       layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.frameLayout, this.itemLayout] }),
-      vertex: { module: this.module, entryPoint: 'vsDepth', buffers: [{ arrayStride: STRIDE * 4,
+      vertex: { module: this.module, entryPoint: 'vsDepth', buffers: [{ arrayStride: stride * 4,
         attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }] },
       depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less', depthBiasSlopeScale: 1 },
     });
@@ -276,13 +281,13 @@ export const lightingMethods = {
         view: lighting.depth.createView({ dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 }),
         depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: 'store' } });
       pass.setBindGroup(0, this._frameGroup(target)); // never sample the active depth attachment
-      for (const { it, slot, texGroup } of face.casters) {
+      for (const { it, slot, texGroup, ccw } of face.casters) {
         const g = it.mesh;
         const discard = it.clipCount || g.glyph || !it.material.filled || it.material.alpha_mode === C.X3D_ALPHA_MASK;
         if (discard) {
-          pass.setPipeline(this._pipeline(g.topology, false, g.ccw, false, false, 'depth32float', 1, false, false));
+          pass.setPipeline(this._pipeline(g.topology, false, ccw, false, false, 'depth32float', 1, false, false, false, g.stride === WIDE_STRIDE));
           pass.setBindGroup(2, texGroup);
-        } else pass.setPipeline(depthOnly);
+        } else pass.setPipeline(depthPipeline(g.stride));
         pass.setBindGroup(1, this.itemGroup, this.itemOffsets, slot, 1);
         pass.setVertexBuffer(0, g.vb);
         pass.setIndexBuffer(g.ib, 'uint32'); pass.drawIndexed(g.count);

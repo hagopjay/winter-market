@@ -493,12 +493,12 @@
     "first": null,
     "full": null
    },
-   "mb": 94.8,
-   "files": 99,
+   "mb": 96.4,
+   "files": 106,
    "programs": 6,
    "textures": 159,
    "bufferMB": null,
-   "heapMB": 113,
+   "heapMB": 167,
    "errors": [],
    "mode": "stills",
    "note": "frame times from its native CPU renderer; draw calls and triangles from its browser build",
@@ -507,8 +507,8 @@
     "ms": 2568.7,
     "p95": 3147.7,
     "cpu": 42.2,
-    "draws": 240,
-    "tris": 5521887
+    "draws": 242,
+    "tris": 5211082
    },
    "stops": [
     {
@@ -516,40 +516,40 @@
      "ms": 2562.1,
      "p95": 2590.6,
      "cpu": 39.3,
-     "draws": 346,
-     "tris": 7988885
+     "draws": 347,
+     "tris": 8138935
     },
     {
      "frames": 5,
      "ms": 3064.7,
      "p95": 3498.2,
      "cpu": 42.6,
-     "draws": 338,
-     "tris": 7461147
+     "draws": 339,
+     "tris": 7475873
     },
     {
      "frames": 5,
      "ms": 2225.3,
      "p95": 2286.9,
      "cpu": 38.2,
-     "draws": 232,
-     "tris": 3868786
+     "draws": 233,
+     "tris": 3745697
     },
     {
      "frames": 5,
      "ms": 2218.9,
      "p95": 2345.6,
      "cpu": 37.8,
-     "draws": 240,
-     "tris": 3924431
+     "draws": 242,
+     "tris": 3812564
     },
     {
      "frames": 5,
      "ms": 2744.8,
      "p95": 2782.0,
      "cpu": 46.0,
-     "draws": 239,
-     "tris": 5521887
+     "draws": 241,
+     "tris": 5410375
     },
     {
      "frames": 5,
@@ -557,23 +557,23 @@
      "p95": 2614.0,
      "cpu": 42.2,
      "draws": 215,
-     "tris": 3887530
+     "tris": 3751841
     },
     {
      "frames": 5,
      "ms": 2686.5,
      "p95": 2886.5,
      "cpu": 39.1,
-     "draws": 256,
-     "tris": 6114176
+     "draws": 252,
+     "tris": 5211082
     },
     {
      "frames": 5,
      "ms": 2727.1,
      "p95": 3147.7,
      "cpu": 42.9,
-     "draws": 215,
-     "tris": 4349093
+     "draws": 212,
+     "tris": 4043058
     }
    ]
   }
@@ -600,8 +600,8 @@
    "gzip": 4707908
   },
   "F": {
-   "raw": 7432035,
-   "gzip": 2553193
+   "raw": 9086839,
+   "gzip": 3063473
   }
  },
  "difference": {

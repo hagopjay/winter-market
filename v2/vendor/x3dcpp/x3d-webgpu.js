@@ -1,7 +1,6 @@
-// x3d-webgpu.js — draws an X3DBrowser's render feed with WebGPU and WGSL.
+// x3d-webgpu.js — draws an X3DBrowser's render feed with WebGPU.
 export { X3DWebGPUView } from './webgpu/view.js';
-export { WGSL } from './webgpu/surface.js';
-export { BG_WGSL } from './webgpu/background.js';
+import { SHADERS } from './webgpu/shaders.js';
 
 export async function requestDevice() {
   if (!navigator.gpu) throw new Error('this browser does not offer WebGPU; open the page in a recent Chrome, Edge or Safari');
@@ -19,16 +18,7 @@ function resolveBytes(view, encoder, source, target) {
   const pipelines = view.shared.byteResolves ??= new Map();
   let pipeline = pipelines.get(view.format);
   if (!pipeline) {
-    const module = d.createShaderModule({ label: 'resolve', code: `
-      @group(0) @binding(0) var samples : texture_multisampled_2d<f32>;
-      @vertex fn vs(@builtin(vertex_index) i : u32) -> @builtin(position) vec4f {
-        return vec4f(vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2.0 - 1.0, 0.0, 1.0);
-      }
-      @fragment fn fs(@builtin(position) p : vec4f) -> @location(0) vec4f {
-        var sum = vec4f(0.0);
-        for (var i = 0; i < 4; i++) { sum += round(textureLoad(samples, vec2i(p.xy), i) * 255.0); }
-        return floor((sum + 2.0) * 0.25) / 255.0;
-      }` });
+    const module = d.createShaderModule({ label: 'resolve', code: SHADERS.resolve });
     pipeline = d.createRenderPipeline({ layout: 'auto', vertex: { module, entryPoint: 'vs' },
       fragment: { module, entryPoint: 'fs', targets: [{ format: view.format }] } });
     pipelines.set(view.format, pipeline);
